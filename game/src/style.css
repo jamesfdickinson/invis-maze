@@ -245,7 +245,13 @@ header { flex-wrap:nowrap; padding:6px 10px; }
     --side: min(calc(100cqw - var(--controls-width)), 100cqh);
     inset:0 var(--controls-width) 0 0;
   }
-  #win:not([hidden]) { inset:0 0 0 auto; width:var(--controls-width); height:auto; }
+  #win:not([hidden]) {
+    inset:0 0 0 auto;
+    width:var(--controls-width);
+    height:auto;
+    /* Fit the pixel lettering, button padding and focus ring in the side strip. */
+    --pixel:min(calc(var(--controls-width) / 72), 2cqh);
+  }
   #cleared { display:grid; justify-items:center; gap:calc(3 * var(--pixel)); }
   #cleared .wide { display:none; }
   #cleared .tall { display:block; }
