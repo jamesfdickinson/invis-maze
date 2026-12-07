@@ -1,0 +1,76 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "invisible-maze",
+  "dev": {
+    "subreddit": "InvisibleMazeDev"
+  },
+  "permissions": {
+    "redis": true,
+    "reddit": {
+      "scope": "user",
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
+    }
+  },
+  "marketingAssets": {
+    "icon": "branding/app.png"
+  },
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": {
+        "inline": true,
+        "entry": "index.html"
+      },
+      "leaderboard": {
+        "inline": true,
+        "entry": "index.html"
+      },
+      "rankings": {
+        "entry": "rankings.html"
+      }
+    }
+  },
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.js"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch"
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Create new maze post (practice)",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/practice"
+      },
+      {
+        "label": "Create or repair today’s daily maze",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/daily"
+      },
+      {
+        "label": "Create or pin leaderboards",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/board"
+      }
+    ]
+  },
+  "scheduler": {
+    "tasks": {
+      "daily": {
+        "endpoint": "/internal/schedule",
+        "cron": "0,15 0 * * *"
+      }
+    }
+  },
+  "triggers": {
+    "onAppInstall": "/internal/install"
+  }
+}
