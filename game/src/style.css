@@ -139,7 +139,7 @@ button[hidden]{display:none}
 #switch,#choices button,#close{border:1px solid #52675e;padding:6px 10px}
 #switch{margin-top:5px;min-height:32px}
 footer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 16px;color:#ffd365;text-align:center}
-#tools{display:flex;align-items:center;font-size:12px;color:#abbdb2}
+#tools:not([hidden]){display:flex;align-items:center;font-size:12px;color:#abbdb2}
 #tools button{padding:0 8px}
 dialog{width:min(360px,94vw);background:#12211e;color:#edf7ed;border:1px solid #789888;border-radius:14px;text-align:center}
 dialog::backdrop{background:#030908ce}
@@ -162,7 +162,7 @@ button,dialog { border-radius:0; }
 header { flex-wrap:nowrap; padding:6px 10px; }
 .status { display:flex; align-items:center; justify-content:space-between; gap:16px; }
 .status h1 { width:min(30vw,216px); margin:0; }
-#logo { width:100%; }
+#logo { width:100%; touch-action:manipulation; user-select:none; }
 .stats { white-space:nowrap; }
 #switch { padding:4px; min-height:44px; }
 #switch canvas { width:calc(16 * var(--pixel)); image-rendering:pixelated; }

@@ -1007,9 +1007,15 @@ window.addEventListener('keydown',e=>{
 export async function start({seed,storage,onWin,initialState,singleMaze=false,
   debugControls=true,onStart,onAttempt,onProgress,onContinue,paused}={}) {
   Object.assign(host,{singleMaze,onStart,onAttempt,onProgress,onContinue,paused});
-  if(!debugControls){
-    $('tools').hidden=true;
-    document.querySelector('.debug-bar').hidden=true;
+  if(debugControls){
+    let taps=0;
+    logo.closest('h1').onclick=()=>{
+      if(++taps===10){
+        $('tools').hidden=false;
+        document.querySelector('.debug-bar').hidden=false;
+      }
+    };
+  } else {
     for(const id of ['debug','bump','chest','lock','unlock']) $(id).disabled=true;
   }
   if(singleMaze){
