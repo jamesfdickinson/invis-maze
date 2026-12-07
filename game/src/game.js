@@ -536,6 +536,8 @@ const icons={
   play:['1000000','1110000','1111100','1111111','1111100','1110000','1000000'],
   audio:['000100100','001100010','111101001','111101001','111101001','001100010','000100100'],
   mute:['0001000000','0011010001','1111001010','1111000100','1111001010','0011010001','0001000000'],
+  arrow:['000010000','000111000','001111100','011111110','111111111','000111000','000111000','000111000','000111000']
+};
 function bitmap(rows,scale=1){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('aria-hidden','true');
@@ -548,8 +550,6 @@ function bitmap(rows,scale=1){
   svg.append(path);
   return svg;
 }
-  arrow:['000010000','000111000','001111100','011111110','111111111','000111000','000111000','000111000','000111000']
-};
 for(const button of $('pad').querySelectorAll('button')){
   const arrow=bitmap(icons.arrow);
   arrow.style.transform='rotate('+90*Number(button.dataset.dir)+'deg)';
