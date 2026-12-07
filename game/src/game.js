@@ -536,6 +536,18 @@ const icons={
   play:['1000000','1110000','1111100','1111111','1111100','1110000','1000000'],
   audio:['000100100','001100010','111101001','111101001','111101001','001100010','000100100'],
   mute:['0001000000','0011010001','1111001010','1111000100','1111001010','0011010001','0001000000'],
+function bitmap(rows,scale=1){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('viewBox','0 0 '+rows[0].length+' '+rows.length);
+  svg.style.width='calc(var(--pixel) * '+rows[0].length*scale+')';
+  svg.style.height='calc(var(--pixel) * '+rows.length*scale+')';
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  path.setAttribute('fill','currentColor');
+  path.setAttribute('d',rows.map((row,y)=>[...row].map((bit,x)=>bit==='1'?'M'+x+' '+y+'h1v1h-1z':'').join('')).join(''));
+  svg.append(path);
+  return svg;
+}
   arrow:['000010000','000111000','001111100','011111110','111111111','000111000','000111000','000111000','000111000']
 };
 for(const button of $('pad').querySelectorAll('button')){
