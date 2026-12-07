@@ -2,32 +2,10 @@ import dogSamples from './dog-samples.js';
 import catSamples from './cat-samples.js';
 import {createMaze,directions,chestSites,difficultyFor} from './maze.js';
 import sheetUrl from './assets/sprites.png';
+import {letters,pixelText,bitmap} from './pixels.js';
 
 const $ = (id) => document.getElementById(id);
 const logo = $('logo');
-const letters = {
- '0':['111','101','101','101','111'], '1':['010','110','010','010','111'],
- '2':['111','001','111','100','111'], '3':['111','001','111','001','111'],
- '4':['101','101','111','001','001'], '5':['111','100','111','001','111'],
- '6':['111','100','111','101','111'], '7':['111','001','010','010','010'],
- '8':['111','101','111','101','111'], '9':['111','101','111','001','111'],
- '#':['01010','11111','01010','11111','01010'], '♭':['100','100','111','101','110'],
- '♪':['00111','00101','00100','11100','11100'],
- D:['1110','1001','1001','1001','1110'], F:['111','100','110','100','100'],
- G:['1111','1000','1011','1001','1111'], T:['111','010','010','010','010'],
- '?':['111','001','011','000','010'],
- W:['10001','10001','10101','10101','01010'], C:['111','100','100','100','111'],
- H:['101','101','111','101','101'], P:['111','101','111','100','100'],
- Y:['101','101','010','010','010'], R:['1110','1010','1110','1010','1001'],
- O:['111','101','101','101','111'], U:['101','101','101','101','111'],
- X:['101','101','010','101','101'], K:['101','101','110','101','101'],
- Q:['111','101','101','111','001'], '!':['1','1','1','0','1'],
- I:['111','010','010','010','111'], N:['10001','11001','10101','10011','10001'],
- V:['10001','10001','10001','01010','00100'], S:['11111','10000','11111','00001','11111'],
- B:['11110','10001','11110','10001','11110'], L:['1000','1000','1000','1000','1111'],
- E:['1111','1000','1110','1000','1111'], M:['10001','11011','10101','10001','10001'],
- A:['01110','10001','11111','10001','10001'], Z:['11111','00010','00100','01000','11111']
-};
 const title = 'INVISIBLE MAZE';
 logo.width = [...title].reduce((n,c) => n+(letters[c]?.[0].length ?? 3)+1, -1);
 logo.height = 5;
@@ -219,10 +197,6 @@ function checkVision() {
 const audioPeak = 0.63;
 
 const picker=$('picker');
-function pixelText(label,scale){
-  const glyphs=[...label.toUpperCase()].map(c=>letters[c]??Array(5).fill('000'));
-  return bitmap(Array.from({length:5},(_,i)=>glyphs.map(g=>g[i]).join('0')),scale);
-}
 $('close').replaceChildren(bitmap(['11000011','11100111','01111110','00111100','00111100','01111110','11100111','11000011']));
 // The win panel is lettered in the board's own art pixels.
 $('cleared').replaceChildren(...['Maze clear','Maze','Clear'].map((words,i)=>{
@@ -531,23 +505,13 @@ let hintTimer;
 
 // Each filled square uses the same CSS unit as a trail pixel.
 const icons={
+  vibrate:['00011111000','01010001010','11010001011','11010001011','11010001011','01010101010','00011111000'],
+  silentPhone:['00011111000','00010001000','00010101000','00011011000','00010101000','00010001000','00011111000'],
   play:['1000000','1110000','1111100','1111111','1111100','1110000','1000000'],
   audio:['000100100','001100010','111101001','111101001','111101001','001100010','000100100'],
   mute:['0001000000','0011010001','1111001010','1111000100','1111001010','0011010001','0001000000'],
   arrow:['000010000','000111000','001111100','011111110','111111111','000111000','000111000','000111000','000111000']
 };
-function bitmap(rows,scale=1){
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('aria-hidden','true');
-  svg.setAttribute('viewBox','0 0 '+rows[0].length+' '+rows.length);
-  svg.style.width='calc(var(--pixel) * '+rows[0].length*scale+')';
-  svg.style.height='calc(var(--pixel) * '+rows.length*scale+')';
-  const path=document.createElementNS(svg.namespaceURI,'path');
-  path.setAttribute('fill','currentColor');
-  path.setAttribute('d',rows.map((row,y)=>[...row].map((bit,x)=>bit==='1'?'M'+x+' '+y+'h1v1h-1z':'').join('')).join(''));
-  svg.append(path);
-  return svg;
-}
 for(const button of $('pad').querySelectorAll('button')){
   const arrow=bitmap(icons.arrow);
   arrow.style.transform='rotate('+90*Number(button.dataset.dir)+'deg)';
@@ -633,6 +597,24 @@ function soundIcon() {
 }
 $('sound').onclick=()=>{sound=!sound;if(!sound)cancelIntro();else if(won)playVictory();soundIcon()};
 soundIcon();
+
+const vibrationButton = $('vibration');
+let vibration = typeof navigator.vibrate === 'function';
+if (vibration) {
+  try { vibration = localStorage.getItem('maze.vibration') !== 'off'; } catch {}
+  function showVibration() {
+    vibrationButton.setAttribute('aria-pressed', String(vibration));
+    vibrationButton.title = vibration ? 'Turn off vibration' : 'Turn on vibration';
+    vibrationButton.replaceChildren(bitmap(vibration ? icons.vibrate : icons.silentPhone));
+  }
+  vibrationButton.hidden = false;
+  vibrationButton.onclick = () => {
+    vibration = !vibration;
+    try { localStorage.setItem('maze.vibration', vibration ? 'on' : 'off'); } catch {}
+    showVibration();
+  };
+  showVibration();
+}
 // The board is drawn in device pixels. An art pixel is a whole number of
 // them and a cell is a whole, even number of art pixels, so every mark sits
 // on one grid. Screen pixels left over become the border around the board.
@@ -921,7 +903,7 @@ function move(dir){
     else hurtFace = (hurtFace+1+Math.floor(Math.random()*(hurtFaces-1)))%hurtFaces;
     collisionTimer=setTimeout(reset,600);
     draw();
-    navigator.vibrate?.(80);
+    if (vibration) navigator.vibrate(20);
     tone(330, 0);
     tone(196, 0.075);
     $('message').textContent = 'Wall hit. Returning to start for attempt ' + (attempt + 1);
