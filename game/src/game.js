@@ -954,10 +954,12 @@ function move(dir){
   if(position===chest) carrying=true;
   if(position===maze.finish){
     progress.pending=carrying;
-    progress.cleared=true;
+    // The first win guarantees a chest in the next standalone maze.
+    if(!progress.cleared && !seeded()) progress.remaining=1;
     // A chest that could not be placed stays due for the next maze.
-    if(progress.remaining>1) progress.remaining--;
+    else if(progress.remaining>1) progress.remaining--;
     else if(chest!==null || !seeded()) progress.remaining=interval();
+    progress.cleared=true;
     save();
     playVictory();
     won=true;$('message').textContent='Maze clear!'
