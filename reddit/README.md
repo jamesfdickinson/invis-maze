@@ -4,7 +4,7 @@
 
 Everyone gets the same invisible maze each day. Can you reach the flag in the fewest tries?
 
-![Follow your trail, reveal the walls, choose an avatar, and see how you rank. Sample scores shown.](https://raw.githubusercontent.com/jamesfdickinson/invis-maze/main/reddit/branding/gameplay.png)
+[![View full-size gameplay screenshots with sample scores](https://raw.githubusercontent.com/jamesfdickinson/invis-maze/main/reddit/branding/gameplay-preview.png)](https://raw.githubusercontent.com/jamesfdickinson/invis-maze/main/reddit/branding/gameplay.png)
 
 ## Every maze is a song
 
