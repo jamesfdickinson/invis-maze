@@ -1068,7 +1068,9 @@ export async function start({seed,storage,onWin,initialState,singleMaze=false,ch
   Object.assign(host,{singleMaze,chestLevel,robotBeep,onStart,onAttempt,onProgress,onContinue,paused});
   if(debugControls){
     let taps=0;
-    logo.closest('h1').onclick=()=>{
+    // On narrow screens the stats remain visible when the title is hidden.
+    document.querySelector('.status').onclick=event=>{
+      if(event.target.closest('button')) return;
       if(++taps===10){
         $('tools').hidden=false;
         document.querySelector('.debug-bar').hidden=false;

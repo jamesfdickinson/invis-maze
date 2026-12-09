@@ -9,31 +9,43 @@ main {
   height: 100vh;
   height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+/* Equal outer columns keep Play centered regardless of the title or count. */
 header {
-  /* The header determines the board height, so its icons must size independently. */
   --pixel: 2px;
-  --pixel: clamp(2px, round(down, min(0.6vw, 0.56dvh), 1px), 5px);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  padding: 8px 8px 8px 16px;
+  padding: 4px 8px;
   background: hsl(var(--hue) 25% 6%);
+}
+.status, .stats, .player { display:flex; align-items:center; gap:8px; }
+.status h1 { flex:0 1 216px; min-width:0; margin:0 auto 0 0; }
+#logo { width:100%; image-rendering:pixelated; }
+.stats { flex:none; gap:10px; color:#e4eddd; }
+.stats svg { display:block; }
+.status h1, .stats { touch-action:manipulation; user-select:none; }
+#sound { width:44px; height:44px; padding:0; }
+#intro { grid-column:2; }
+.player { grid-column:3; justify-self:end; }
+#switch { padding:4px; background:transparent; }
+#switch canvas { width:calc(16 * var(--pixel)); image-rendering:pixelated; }
+#attempt { --pixel:1px; width:64px; color:hsl(var(--hue) 95% 82%); }
+#attempt svg { display:block; max-width:100%; margin-left:auto; }
+@media (max-width:700px) {
+  .status h1 { display:none; }
+}
+@media (max-width:460px) {
+  header { padding-inline:4px; }
+  .stats { gap:6px; }
 }
 .debug-bar:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 10px; color: #85dcff; }
 #debug { color: #a8b9ae; }
 #debug[aria-pressed="true"] { background: #203842; color: #85dcff; }
-.status {
-  flex: 1;
-  min-width: 0;
-  font-size: 12px;
-  letter-spacing: 1px;
-  color: #a8b9ae;
-}
 h1 { margin: 0 0 6px; line-height: 0; }
-#logo { width: min(90%, 216px); image-rendering: pixelated; }
-#key-name { font-size: 11px; letter-spacing: 0; white-space: nowrap; }
 #difficulty { color: hsl(var(--hue) 95% 82%); }
 button {
   display: flex;
@@ -80,13 +92,6 @@ button:active { background: #26352e; }
   right: 12px;
   bottom: 10px;
 }
-#attempt {
-  --pixel: 1px;
-  width: 64px;
-  flex: none;
-  color: hsl(var(--hue) 95% 82%);
-}
-#attempt svg { display:block; max-width:100%; margin:auto; }
 .controls button {
   touch-action: pinch-zoom;
   width: var(--key-size);
@@ -143,7 +148,7 @@ button:active { background: #26352e; }
 #again:focus-visible { outline: var(--pixel) solid #ff98cc; outline-offset: var(--pixel); }
 #wipe { color: #83988d; }
 #wipe.armed { color: #ff4545; }
-.sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.sr { position: absolute; inset: 0 auto auto 0; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 #intro:disabled { opacity: .4; cursor: default; }
 /* Animate only the icon so the toolbar and tap target stay still. */
 #intro.inviting.in-view svg {
@@ -174,8 +179,7 @@ button:active { background: #26352e; }
   }
 }
 button[hidden]{display:none}
-#switch,#choices button,#close{border:1px solid #52675e;padding:6px 10px}
-#switch{margin-top:5px;min-height:32px}
+#choices button,#close{border:1px solid #52675e;padding:6px 10px}
 footer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 16px;color:#ffd365;text-align:center}
 #tools:not([hidden]){display:flex;align-items:center;font-size:12px;color:#abbdb2}
 #tools button{padding:0 8px}
@@ -191,37 +195,9 @@ dialog p{line-height:1.5;color:#bdd1c6}
 :root { --pixel: 3px; }
 header svg,.controls svg { shape-rendering:crispEdges; flex:none; }
 header button { color:hsl(var(--hue) 95% 82%); }
-#switch { margin:0; border:0; background:transparent; }
 #choices canvas { width:calc(16 * var(--pixel)); image-rendering:pixelated; }
 button,dialog { border-radius:0; }
 .controls button:focus-visible { background:#51405a; }
-
-header { flex-direction:column; align-items:stretch; padding:0 10px 4px; }
-.status { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:12px; }
-.status h1 { width:min(100%,216px); min-width:0; margin:0; }
-.stats { grid-column:2; }
-#sound { grid-column:3; justify-self:end; }
-#sound { --pixel:2px; width:44px; height:44px; padding:0; }
-#logo { width:100%; touch-action:manipulation; user-select:none; }
-.stats { white-space:nowrap; }
-#switch { padding:4px; min-height:44px; }
-#switch canvas { width:calc(16 * var(--pixel)); image-rendering:pixelated; }
-.actions { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; }
-#intro { grid-column:1; justify-self:start; }
-.player { display:contents; }
-#attempt { grid-column:2; }
-#switch { grid-column:3; justify-self:end; }
-.stats {
-  display:flex; flex:none; align-items:center; gap:16px;
-  color:#e4eddd; --pixel:min(3px, var(--stat-size,3px));
-}
-.stats svg { display:block; }
-@media(max-width:760px){
-  .stats { gap:clamp(8px,3vw,18px); margin-right:0; --stat-size:2px; }
-}
-@media(max-width:350px){
-  header { padding-inline:4px; }
-}
 
 #picker {
   inset:0; margin:0; width:100%; height:100%; max-width:none; max-height:none;
@@ -292,19 +268,4 @@ header { flex-direction:column; align-items:stretch; padding:0 10px 4px; }
   #cleared { display:grid; justify-items:center; gap:calc(3 * var(--pixel)); }
   #cleared .wide { display:none; }
   #cleared .tall { display:block; }
-}
-
-/* Short landscape screens, such as a phone on its side: the header becomes a
-   column on the left so the board can use the full height. */
-@media (orientation:landscape) and (max-height:520px) {
-  main { grid-template-columns:auto minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto; }
-  header {
-    grid-row:1 / span 3; flex-direction:column; flex-wrap:nowrap;
-    align-items:stretch; justify-content:space-between;
-    width:212px; padding:10px 8px; gap:12px;
-  }
-  header .status { display:flex; flex:none; flex-wrap:wrap; justify-content:space-between; gap:8px; }
-  .status h1 { flex:none; width:100%; }
-  .screen, .debug-bar, footer { grid-column:2; }
-  #tools button { min-height:28px; }
 }

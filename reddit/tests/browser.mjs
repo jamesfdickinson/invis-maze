@@ -80,9 +80,96 @@ try {
     assert.deepEqual(await page.locator("header").boundingBox(), headerBefore);
     assert.equal(await page.evaluate(() => window.audioStarts), 0);
   }
+  async function checkLayouts(capture = false) {
+    const layouts = [];
+    for (const [width, height] of [
+      [320, 512],
+      [375, 512],
+      [470, 512],
+      [540, 512],
+      [700, 512],
+      [701, 512],
+      [716, 512],
+      [844, 390],
+      [1440, 900],
+      [960, 512],
+      [375, 667],
+      [320, 800],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const layout = await page.evaluate(() => {
+        const rect = (s) => document.querySelector(s).getBoundingClientRect();
+        const up = rect("#pad button");
+        const sound = rect("#sound");
+        const play = rect("#intro");
+        if (sound.width < 44 || sound.height < 44 ||
+            sound.right > play.left || Math.abs(sound.top - play.top) > 1 ||
+            Math.abs(play.left + play.width / 2 - innerWidth / 2) > 1 ||
+            Boolean(rect("#logo").width) !== (innerWidth > 700))
+          throw Error("Expected separate Play and 44px sound buttons");
+        if (
+          !rect("header #intro").width ||
+          [...document.querySelectorAll("#pad svg")].some(
+            (icon) =>
+              Math.abs(icon.getBoundingClientRect().width - (up.width * 3) / 8) >
+              0.1,
+          ) ||
+          document.querySelectorAll(".controls button").length !== 4 ||
+          Math.abs(up.width - Math.max(56, Math.min(72, innerHeight / 10))) >
+            0.1
+        )
+          throw Error("Expected four original-size arrows");
+        const screen = rect(".screen");
+        const pad = rect("#pad");
+        const count = rect("#attempt svg");
+        const avatar = rect("#switch");
+        const misplaced = count.left < rect("#intro").right ||
+          Math.abs(avatar.left - count.right - 8) > 1 ||
+          Math.abs(count.top + count.height / 2 - avatar.top - avatar.height / 2) > 1;
+        if (misplaced || Math.abs(pad.right - screen.right + 12) > 1 ||
+            count.height !== 25 ||
+            document.querySelectorAll("#attempt svg").length !== 1)
+          throw Error("Unexpected arrow or header number placement");
+        const buttons = [...document.querySelectorAll(".controls button, #attempt svg")].map(
+          (b) => b.getBoundingClientRect(),
+        );
+        buttons.forEach((a, i) => {
+          for (const b of [rect("#board"), ...buttons.slice(i + 1)])
+            if (
+              a.left < b.right &&
+              b.left < a.right &&
+              a.top < b.bottom &&
+              b.top < a.bottom
+            )
+              throw Error("Overlapping controls or maze");
+        });
+        return [
+          rect("header").height,
+          rect("#board").width,
+          document.documentElement.scrollWidth,
+          document.documentElement.scrollHeight,
+          ...["#intro", "#attempt", "#switch", "#board", "#pad"].map((s) => rect(s).toJSON()),
+        ];
+      });
+      assert.ok(
+        layout[0] === 52 &&
+          layout[1] >= 300 &&
+          layout[2] === width &&
+          layout[3] === height,
+        JSON.stringify({ width, layout }),
+      );
+      layouts.push(layout);
+      if (capture && process.env.CAPTURE)
+        await page.screenshot({
+          path: "dist/feed-" + width + "-" + height + ".png",
+        });
+    }
+    return layouts;
+  }
   await page.goto(url + "/standalone/");
   await page.locator("#attempt[title]").waitFor();
   await checkPulse("standalone-pulse");
+  const standaloneLayouts = await checkLayouts();
   // At these heights, scaling header icons from the board used to make
   // the board alternate between two sizes on every animation frame.
   for (const height of [820, 980, 1080]) {
@@ -196,82 +283,7 @@ try {
   assert.equal(await page.locator("#tools").isVisible(), false);
   assert.equal(await page.locator("#vibration").count(), 0);
   assert.equal(await page.locator("#ranks,#join,#full").count(), 0);
-  for (const [width, height] of [
-    [320, 512],
-    [375, 512],
-    [470, 512],
-    [540, 512],
-    [716, 512],
-    [960, 512],
-    [375, 667],
-    [320, 800],
-  ]) {
-    await page.setViewportSize({ width, height });
-    const layout = await page.evaluate(() => {
-      const rect = (s) => document.querySelector(s).getBoundingClientRect();
-      const up = rect("#pad button");
-      const sound = rect("#sound");
-      const play = rect("#intro");
-      if (sound.width < 44 || sound.height < 44 ||
-          (innerHeight > 560 ? sound.bottom > play.top || play.left > 10
-            : sound.right > play.left || Math.abs(play.left + play.width / 2 - innerWidth / 2) > 1))
-        throw Error("Expected separate Play and 44px sound buttons");
-      if (
-        !rect("header #intro").width ||
-        [...document.querySelectorAll("#pad svg")].some(
-          (icon) =>
-            Math.abs(icon.getBoundingClientRect().width - (up.width * 3) / 8) >
-            0.1,
-        ) ||
-        document.querySelectorAll(".controls button").length !== 4 ||
-        Math.abs(up.width - Math.max(56, Math.min(72, innerHeight / 10))) >
-          0.1
-      )
-        throw Error("Expected four original-size arrows");
-      const screen = rect(".screen");
-      const pad = rect("#pad");
-      const count = rect("#attempt svg");
-      const avatar = rect("#switch");
-      const misplaced = count.left < rect("#intro").right ||
-        (innerHeight > 560 ? Math.abs(count.left + count.width / 2 - innerWidth / 2) > 1
-          : Math.abs(avatar.left - count.right - 8) > 1) ||
-        Math.abs(count.top + count.height / 2 - avatar.top - avatar.height / 2) > 1;
-      if (misplaced || Math.abs(pad.right - screen.right + 12) > 1 ||
-          count.height !== 25 ||
-          document.querySelectorAll("#attempt svg").length !== 1)
-        throw Error("Unexpected arrow or header number placement");
-      const buttons = [...document.querySelectorAll(".controls button, #attempt svg")].map(
-        (b) => b.getBoundingClientRect(),
-      );
-      buttons.forEach((a, i) => {
-        for (const b of [rect("#board"), ...buttons.slice(i + 1)])
-          if (
-            a.left < b.right &&
-            b.left < a.right &&
-            a.top < b.bottom &&
-            b.top < a.bottom
-          )
-            throw Error("Overlapping controls or maze");
-      });
-      return [
-        rect("header").height,
-        rect("#board").width,
-        document.documentElement.scrollWidth,
-        document.documentElement.scrollHeight,
-      ];
-    });
-    assert.ok(
-      layout[0] <= (height > 560 ? 96 : 64) &&
-        layout[1] >= 300 &&
-        layout[2] === width &&
-        layout[3] === height,
-      JSON.stringify({ width, layout }),
-    );
-    if (process.env.CAPTURE)
-      await page.screenshot({
-        path: "dist/feed-" + width + "-" + height + ".png",
-      });
-  }
+  assert.deepEqual(await checkLayouts(true), standaloneLayouts);
   await page.setViewportSize({ width: 375, height: 667 });
   if (process.env.CAPTURE) await page.screenshot({ path: "dist/phone.png" });
   const state = () =>
