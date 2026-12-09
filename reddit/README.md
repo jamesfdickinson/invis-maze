@@ -4,6 +4,8 @@
 
 Everyone gets the same invisible maze each day. Can you reach the flag in the fewest tries?
 
+![Follow your trail, reveal the walls, choose an avatar, and see how you rank. Sample scores shown.](https://raw.githubusercontent.com/jamesfdickinson/invis-maze/main/reddit/branding/gameplay.png)
+
 ## Every maze is a song
 
 Each direction plays a different note. Tap **Play** to hear the whole route, then try to play it back as you move. You can also play silently and remember your turns.
