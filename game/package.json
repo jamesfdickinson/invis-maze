@@ -3,6 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build --base=./", "preview": "vite preview" },
-  "devDependencies": { "vite": "^6.4.1" }
+  "scripts": {
+    "dev": "vite",
+    "icon": "node scripts/icon.mjs",
+    "build": "vite build --base=./",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "pngjs": "7.0.0",
+    "vite": "^6.4.1"
+  }
 }

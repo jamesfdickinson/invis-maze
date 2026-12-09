@@ -4,6 +4,12 @@ Can you find the flag when the walls are invisible? Each collision takes you bac
 
 We adapted our standalone game for Reddit with scheduled challenges, saved runs, collectible characters that follow you across posts, and public rankings. The first move puts you on today's Wall of Shame. Escape to move to Winners, compare weekly and monthly scores, and share your result without spoiling the route.
 
+## Development playtest
+
+Use [Maze #1](https://www.reddit.com/r/InvisibleMazeDev/comments/1yfe12l/invisible_maze_1_monday_december_7/) and the [pinned leaderboard](https://www.reddit.com/r/InvisibleMazeDev/comments/1yfe12y/invisible_maze_leaderboards/) for testing. Earlier installation attempts left duplicate titles. Check access with a regular account before choosing the contest demo.
+
+Devvit also created r/invisible_maze_dev during registration. The project explicitly targets r/InvisibleMazeDev for playtesting.
+
 ## Before submitting
 
 - Register and verify eligibility and asset rights. Identify the original game and describe the additions above. Mark the port category if eligible.

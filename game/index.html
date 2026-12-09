@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#101916">
   <title>Invisible Maze</title>
+  <link rel="icon" type="image/png" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
   <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
@@ -12,14 +14,16 @@
     <header>
       <div class="status">
         <h1 aria-label="Invisible Maze"><canvas id="logo" aria-hidden="true"></canvas></h1>
-        <div class="stats"><span id="difficulty"></span><span id="key-name"></span><span id="attempt"></span></div>
+        <div class="stats"><span id="difficulty"></span><span id="key-name"></span></div>
+        <button id="sound" aria-label="Enable sound" aria-pressed="false"></button>
       </div>
 
       <div class="actions">
-      <button id="switch" aria-label="Switch player" aria-haspopup="dialog"><canvas width="16" height="16" aria-hidden="true"></canvas></button>
-      <button id="intro" hidden title="Hear each move along the solution path" aria-label="Play hint"></button>
-      <button id="vibration" hidden aria-label="Vibration" aria-pressed="true"></button>
-      <button id="sound" aria-label="Enable sound" aria-pressed="false"></button>
+        <button id="intro" hidden aria-label="Play hint" title="Play hint"></button>
+        <div class="player">
+          <span id="attempt"></span>
+          <button id="switch" aria-label="Avatar" aria-haspopup="dialog"><canvas width="16" height="16" aria-hidden="true"></canvas></button>
+        </div>
       </div>
     </header>
     <section class="screen" aria-label="Maze">
@@ -43,7 +47,7 @@
     </div>
     <footer><span id="cargo" role="status" class="sr"></span><span id="tools" hidden>Debug<button id="bump">Tries +25</button><button id="chest">Chest</button><button id="lock">Lock all</button><button id="unlock">Unlock all</button></span></footer>
     <dialog id="picker" aria-labelledby="heading">
-      <h2 id="heading">Switch player</h2>
+      <h2 id="heading">Avatar</h2>
       <div id="choices"></div>
       <a id="credit" target="_blank" style="color:inherit" hidden>Credit</a><button id="close" aria-label="Close" title="Close"></button>
       <button id="wipe"></button>

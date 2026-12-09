@@ -10,6 +10,12 @@ export function memory() {
   }
   return {
     get: (k) => values.get(k),
+    mGet: (keys) => keys.map((k) => values.get(k) ?? null),
+    incrBy(k, amount) {
+      const next = Number(values.get(k) || 0) + amount;
+      values.set(k, String(next));
+      return next;
+    },
     set(k, v, opt) {
       if (opt?.nx && values.has(k)) return "";
       values.set(k, v);
@@ -95,7 +101,12 @@ export async function preview(port = 0, host = "127.0.0.1") {
       const result = await api(
         db,
         reddit,
-        { postId, userId: "t2_test", username: "MazeMouse" },
+        {
+          postId,
+          userId: "t2_test",
+          username: "MazeMouse",
+          subredditName: "InvisibleMazeDev",
+        },
         req.params.action,
         req.body,
       );

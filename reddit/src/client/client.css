@@ -1,158 +1,281 @@
+:root {
+  --accent: hsl(calc(var(--hue, 145) + 145) 92% 78%);
+  --paper: hsl(var(--hue, 145) 25% 9%);
+  --ink: hsl(var(--hue, 145) 95% 82%);
+}
+.portrait {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  background: currentColor;
+  mask: url("./players.png") 0 calc(-16px * var(--row)) no-repeat;
+}
 [hidden] {
   display: none !important;
 }
 body {
   margin: 0;
-  background: #101f2c;
-  color: #f3f7e9;
+  background: var(--paper);
+  color: var(--ink);
 }
-#app,
-#notice,
-#bar {
+:is(#app, #rankWindow, #notice) {
+  --pixel: 2px;
+  color: var(--ink);
+  background: var(--paper);
   font:
-    500 15px/1.38 system-ui,
-    sans-serif;
-  color: #eef5ef;
+    bold 14px/1.4 "Courier New",
+    monospace;
+  box-sizing: border-box;
 }
-#app {
+.pixelLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:is(#app, #winActions, #finishBanner, #rankWindow) svg {
+  display: block;
+  max-width: 100%;
+  height: auto !important;
+  shape-rendering: crispEdges;
+  pointer-events: none;
+  margin: auto;
+}
+:is(#app, #rankWindow) {
   max-width: 550px;
   margin: auto;
   padding: 12px 16px;
   text-align: center;
-  box-sizing: border-box;
 }
-#app h1,
-#app h2 {
-  font:
-    bold 25px/1.1 ui-monospace,
-    monospace;
-  letter-spacing: -1px;
-  margin: 6px auto 10px;
+:is(#app, #rankWindow) :is(h1, h2) {
+  margin: 10px auto 16px;
+  line-height: 1.3;
 }
-#app h2 {
-  font-size: 19px;
+:is(#app, #rankWindow) h1 {
+  --pixel: 3px;
 }
-#app p {
-  margin: 8px auto;
+:is(#app, #rankWindow) p {
+  margin: 10px auto;
   max-width: 390px;
 }
-#app small,
-#bar {
-  color: #b8cdcf;
-  font-size: 13px;
+:is(#app, #rankWindow) small {
+  font-size: 12px;
 }
-#app .tag {
-  color: #ffcf65;
-  font: bold 12px monospace;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-}
-#app img {
-  display: block;
-  width: clamp(64px, 22vh, 120px);
-  margin: 3px auto 10px;
-  image-rendering: pixelated;
-  border-radius: 22%;
-}
-#app button,
-#bar button,
-#notice button {
-  font: 700 14px system-ui;
-  min-height: 39px;
-  padding: 7px 13px;
-  border: 1px solid #45616b;
-  color: #edf6ec;
-  background: #1b3342;
-  border-radius: 9px;
+:is(#app, #winActions, #finishBanner, #rankWindow) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
   cursor: pointer;
+  touch-action: manipulation;
+  clip-path: polygon(
+    6px 0,
+    calc(100% - 6px) 0,
+    calc(100% - 6px) 3px,
+    calc(100% - 3px) 3px,
+    calc(100% - 3px) 6px,
+    100% 6px,
+    100% calc(100% - 6px),
+    calc(100% - 3px) calc(100% - 6px),
+    calc(100% - 3px) calc(100% - 3px),
+    calc(100% - 6px) calc(100% - 3px),
+    calc(100% - 6px) 100%,
+    6px 100%,
+    6px calc(100% - 3px),
+    3px calc(100% - 3px),
+    3px calc(100% - 6px),
+    0 calc(100% - 6px),
+    0 6px,
+    3px 6px,
+    3px 3px,
+    6px 3px
+  );
 }
-#app button:hover,
-#bar button:hover {
-  border-color: #a7ff97;
+:is(#app, #winActions, #finishBanner, #rankWindow)
+  button:is([aria-pressed="false"], :active, :disabled) {
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
-#app button.primary,
-#app button[aria-pressed="true"] {
-  background: #a7ff97;
-  color: #122c25;
-  border-color: #a7ff97;
+:is(#app, #winActions, #finishBanner, #rankWindow) button:focus-visible {
+  outline: 2px dashed currentColor;
+  outline-offset: -6px;
 }
-#app button.primary {
-  min-width: min(100%, 215px);
-  margin: 6px auto;
-  display: block;
-  font-size: 16px;
-}
-#app .tabs {
+#app #full {
   display: flex;
-  gap: 5px;
-  margin: 8px 0;
+  width: 100%;
+  margin: 10px auto;
 }
-#app .tabs button {
+/* Reddit's short feed frame should keep the game's horizontal toolbar. */
+main {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+main header {
+  grid-row: auto;
+  width: auto;
+  flex-flow: column nowrap;
+  align-items: stretch;
+  padding: 0 8px 4px;
+  gap: 0;
+}
+main header .status {
+  display: grid;
   flex: 1;
-  padding: 6px;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
 }
-#app table {
+main .status h1 {
+  flex: 0 1 216px;
+  min-width: 0;
+  width: auto;
+}
+main .stats {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin-right: 0;
+  --stat-size: 2px;
+}
+main .actions {
+  display: grid;
+  width: auto;
+  gap: 0;
+  --pixel: 2px;
+}
+/* Keep the maze playable in short feed frames with one compact row. */
+@media (max-height: 560px) {
+  main header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    padding-block: 4px;
+  }
+  main header .status { display:flex; justify-content:flex-start; }
+  main header .status h1 { margin-right:auto; }
+  main .actions { display: contents; }
+  main #intro { grid-column:2; justify-self:center; }
+  main .player { display:flex; grid-column:3; justify-self:end; align-items:center; gap:8px; }
+  main #attempt svg { margin-right:0; }
+  main .player, main #intro { --pixel: 2px; }
+}
+@media (max-height: 560px) and (max-width: 700px) {
+  main .status h1 { display: none; }
+}
+main footer {
+  position: absolute;
+  top: 0;
+}
+main :is(.screen, .debug-bar, footer) {
+  grid-column: 1;
+}
+
+@media (max-width: 460px) {
+  /* The Reddit post already names the game. */
+  main .status h1 {
+    display: none;
+  }
+  main header {
+    padding-inline: 4px;
+    gap: 2px;
+  }
+  main .stats {
+    gap: 6px;
+  }
+  main .actions button {
+    padding-inline: 2px;
+  }
+}
+#invite {
+  margin-top: 18px;
+}
+:is(#app, #rankWindow) table {
   width: 100%;
   border-collapse: collapse;
-  font: 14px system-ui;
-  font-variant-numeric: tabular-nums;
+  font:
+    bold 15px "Courier New",
+    monospace;
 }
-#app td,
-#app th {
+:is(#app, #rankWindow) :is(td, th) {
   text-align: right;
-  padding: 9px 4px;
-  border-bottom: 1px solid #314550;
+  padding: 10px 4px;
 }
-#app th {
-  font-size: 12px;
-  color: #afc8cd;
+:is(#app, #rankWindow) th {
+  border-bottom: 2px solid currentColor;
 }
-#app :is(td, th):nth-child(2) {
+:is(#app, #rankWindow) th svg {
+  margin-right: 0;
+}
+:is(#app, #rankWindow) :is(td, th):nth-child(2) {
   text-align: left;
   overflow-wrap: anywhere;
 }
-#app .mine,
-#app .personal {
-  color: #afffa6;
-  background: #183c39;
+:is(#app, #rankWindow) th:nth-child(2) svg {
+  margin-left: 0;
 }
-#app .personal {
-  position: sticky;
-  bottom: 0;
-  padding: 10px;
-  border-radius: 8px;
+:is(#app, #rankWindow) :is(.mine, .personal) {
+  color: var(--paper);
+  background: var(--accent);
 }
-#app .result {
-  background: #192e3d;
-  border-radius: 14px;
-  padding: 12px;
-  margin-bottom: 14px;
+:is(#app, #rankWindow) tbody tr:not(.mine) td:last-child {
+  color: var(--accent);
 }
-#app .result strong {
-  color: #ffcf65;
+:is(#app, #rankWindow) tbody tr:not(.mine) td:nth-child(2) {
+  color: #e4eddd;
 }
-#app dialog {
-  max-width: min(80%, 360px);
-  background: #182c39;
-  color: white;
-  border: 1px solid #638b90;
-  border-radius: 12px;
+.personal {
+  padding: 8px;
 }
-#app dialog::backdrop {
-  background: #000b;
+#app table {
+  margin: 3px auto;
+  table-layout: fixed;
 }
-#app button:disabled {
-  opacity: 0.6;
+#app th:first-child {
+  width: 46px;
 }
-#bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 10px;
-  height: 44px;
+#app th:nth-child(3) {
+  width: 52px;
 }
-body:has(#bar:not([hidden])) main {
-  height: calc(100dvh - 44px);
+#app th:last-child {
+  width: 68px;
+}
+#app td {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app h1 {
+  margin: 3px auto 9px;
+}
+#app h2 {
+  color: var(--accent);
+  margin: 10px auto 4px;
+}
+#app #invite {
+  margin-top: 0;
+}
+#app #full {
+  margin: 6px auto 0;
+}
+#app :is(td, th) {
+  padding: 3px 4px;
+}
+dialog::backdrop {
+  background: var(--paper);
+  opacity: 0.88;
 }
 #notice:not(:empty) {
   position: fixed;
@@ -160,17 +283,244 @@ body:has(#bar:not([hidden])) main {
   left: 5%;
   right: 5%;
   padding: 8px;
-  background: #503719;
+  background: var(--ink);
+  color: var(--paper);
   text-align: center;
-  border-radius: 8px;
   z-index: 5;
 }
-@media (max-height: 360px) {
-  #app img {
-    float: left;
-    margin-right: 12px;
+#rankWindow[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100%;
+  border: 0;
+  border-radius: 0;
+  display: block;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  padding: max(10px, env(safe-area-inset-top)) 12px
+    max(10px, env(safe-area-inset-bottom));
+}
+body:has(#rankWindow[open]) {
+  overflow: hidden;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#unfinished {
+  margin-top: 22px;
+  padding: 16px 0 10px;
+  border-top: 2px solid var(--ink);
+}
+#rankWindow #wallTitle {
+  margin: 0 0 8px;
+}
+#unfinishedList {
+  margin-top: 12px;
+}
+#rankWindow .more {
+  margin: 10px auto;
+}
+#rankWindow[open] > * {
+  max-width: 596px;
+  margin-inline: auto;
+}
+#rankWindow th {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+#rankWindow .tabs {
+  margin: 4px 0;
+}
+#rankWindow .tabs button {
+  flex: 1;
+  padding: 6px;
+}
+#rankWindow h1 {
+  margin: 0;
+}
+@media (max-height: 420px) {
+  #app h1 {
+    --pixel: 2px;
+    margin: 0 auto 4px;
+  }
+  #app #invite {
+    font-size: 12px;
+  }
+  #rankWindow h1 {
+    --pixel: 2px;
   }
   #app {
-    padding: 6px 10px;
+    padding: 4px 10px;
   }
+  #app :is(td, th) {
+    padding: 3px;
+  }
+  #app :is(h2, #full) {
+    margin: 5px auto;
+  }
+}
+main:has(#finishBanner) .screen {
+  grid-row: 2;
+  --controls-height: 140px;
+}
+main:has(#finishBanner) header,
+main #win :is(#cleared, #again) {
+  display: none;
+}
+#finishBanner {
+  --pixel: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+  font: bold clamp(12px, 3.4vw, 15px) / 1.45 monospace;
+  color: var(--ink);
+}
+#finishBanner strong {
+  color: var(--accent);
+}
+.finishResult {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  flex: 1;
+}
+main #win:not([hidden]) {
+  --pixel: 2px;
+  grid-template-columns: minmax(0, 500px);
+  padding: 2px 8px;
+  overflow: auto;
+  align-content: safe center;
+}
+#winActions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  column-gap: clamp(8px, 3cqw, 18px);
+  row-gap: 4px;
+  text-align: center;
+}
+#leaders {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  gap: 4px;
+}
+#winActions #invite {
+  grid-column: 1 / -1;
+  font-size: clamp(11px, 3cqw, 13px);
+}
+#winActions #share {
+  min-width: 100px;
+  width: min(100%, 145px);
+}
+#winActions #full {
+  width: min(100%, 145px);
+  justify-self: center;
+}
+#winActions button {
+  padding: 5px;
+  min-height: 40px;
+}
+#finishBanner .shared::before {
+  content: "✓";
+  margin-right: 6px;
+}
+#finishBanner .shared svg {
+  margin: 0;
+}
+#invite {
+  font: bold 13px/1.3 monospace;
+  text-align: center;
+}
+#win #invite {
+  margin: 0;
+  line-height: 16px;
+}
+#win #invite a {
+  padding: 0;
+}
+#invite a {
+  display: inline-block;
+  color: var(--accent);
+  padding: 6px 3px;
+  text-underline-offset: 3px;
+}
+#mini {
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  font:
+    bold 13px/16px "Courier New",
+    monospace;
+}
+#finishBanner .portrait {
+  vertical-align: middle;
+}
+.miniRow .portrait {
+  vertical-align: top;
+}
+.miniRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 0 4px;
+  color: #e4eddd;
+}
+.miniRow span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.miniRow b {
+  color: var(--accent);
+}
+.miniRow.mine {
+  background: var(--accent);
+  color: var(--paper);
+}
+.miniRow.mine b {
+  color: inherit;
+}
+@container (min-height: 540px) {
+  .miniRow {
+    padding-block: 1px;
+  }
+}
+@container (min-aspect-ratio:6/5) {
+  #winActions {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 9px;
+  }
+  #leaders {
+    grid-row: 3;
+    margin-top: clamp(1px, 3cqh, 21px);
+    gap: 7px;
+  }
+  #finishBanner {
+    grid-row: 1;
+    gap: 9px;
+  }
+  .miniRow {
+    padding-block: 2px;
+  }
+}
+#app table :is(td, th):first-child {
+  padding-right: 12px;
+}
+#app table :is(td, th):last-child {
+  padding-left: 8px;
 }

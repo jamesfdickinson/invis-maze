@@ -5,12 +5,11 @@
     "subreddit": "InvisibleMazeDev"
   },
   "permissions": {
+    "journeys": true,
     "redis": true,
     "reddit": {
       "scope": "user",
-      "asUser": [
-        "SUBMIT_COMMENT"
-      ]
+      "asUser": ["SUBMIT_COMMENT"]
     }
   },
   "marketingAssets": {
@@ -20,11 +19,11 @@
     "dir": "dist/client",
     "entrypoints": {
       "default": {
-        "inline": true,
+        "styles": { "height": 512 },
         "entry": "index.html"
       },
       "leaderboard": {
-        "inline": true,
+        "height": "regular",
         "entry": "index.html"
       },
       "rankings": {
@@ -43,7 +42,7 @@
   "menu": {
     "items": [
       {
-        "label": "Create new maze post (practice)",
+        "label": "Create numbered maze post",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/practice"
@@ -55,6 +54,12 @@
         "endpoint": "/internal/daily"
       },
       {
+        "label": "Add missing mazes for the previous 7 days",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/week"
+      },
+      {
         "label": "Create or pin leaderboards",
         "location": "subreddit",
         "forUserType": "moderator",
@@ -64,6 +69,9 @@
   },
   "scheduler": {
     "tasks": {
+      "archive": {
+        "endpoint": "/internal/archive"
+      },
       "daily": {
         "endpoint": "/internal/schedule",
         "cron": "0,15 0 * * *"

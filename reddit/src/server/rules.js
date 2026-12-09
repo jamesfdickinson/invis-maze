@@ -1,4 +1,8 @@
-import { createMaze, directions } from "../../../game/src/maze.js";
+import {
+  createMaze,
+  directions,
+  difficultyFor,
+} from "../../../game/src/maze.js";
 export const day = (date = new Date()) => date.toISOString().slice(0, 10);
 export function periods(date) {
   const d = new Date(date);
@@ -16,9 +20,19 @@ export const icons = {
   dog: "🐕",
   sine: "🐸",
   square: "🐌",
-  whistle: "🎵",
+  whistle: "🐦",
+  bee: "🐝",
+  fish: "🐟",
+  robot: "🤖",
+  bat: "🦇",
+  goat: "🐐",
+  crab: "🦀",
 };
-export const points = (tries) => Math.max(1, 101 - tries);
+export function par(seed) {
+  const steps = createMaze(8, 8, seed).solution.length - 1;
+  return { EASY: 10, MED: 30, HARD: 50 }[difficultyFor(steps)];
+}
+export const points = (tries, target) => Math.max(1, target - tries);
 export const empty = () => ({ rev: 0, tries: 0, path: [], won: false });
 export function advance(seed, previous, input) {
   if (previous.last === input.id && input.id) return previous;
@@ -58,24 +72,29 @@ export function advance(seed, previous, input) {
   }
   return { ...r, cell };
 }
+// Older bonus posts stored the daily counter in number, so identify them by seed.
+export const mazeNumber = (post) =>
+  post.kind === "practice" ? post.seed : post.number;
 export function share(post, r) {
   return (
     icons[r.player] +
     " I solved Invisible Maze #" +
-    post.number +
+    mazeNumber(post) +
     " in " +
     r.tries +
     (r.tries === 1 ? " try!" : " tries!")
   );
 }
-export function rank(rows, shame) {
-  rows.sort((a, b) =>
-    shame ? b.tries - a.tries : b.points - a.points || a.tries - b.tries,
-  );
+export function rank(rows, shame, daily = false) {
+  const compare = shame
+    ? (a, b) => b.tries - a.tries
+    : daily
+      ? (a, b) => a.tries - b.tries
+      : (a, b) => b.points - a.points || a.tries - b.tries;
+  rows.sort(compare);
   let rank = 0;
   return rows.map((r, i) => {
-    if (!i || r.points !== rows[i - 1].points || r.tries !== rows[i - 1].tries)
-      rank = i + 1;
+    if (!i || compare(r, rows[i - 1]) !== 0) rank = i + 1;
     return { ...r, rank };
   });
 }
@@ -118,10 +137,11 @@ export async function record(db, post, user, name, input, today) {
     if (boards.length) {
       await tx.zRem(p.shame, [user]);
       await tx.hDel(p.shame, [user]);
+      const earned = points(r.tries, par(post.seed));
       for (const [i, b] of boards.entries()) {
         const t = totals[i];
         await save(b, {
-          points: (t.points || 0) + points(r.tries),
+          points: (t.points || 0) + earned,
           tries: (t.tries || 0) + r.tries,
           games: (t.games || 0) + 1,
         });
@@ -132,11 +152,12 @@ export async function record(db, post, user, name, input, today) {
   throw Error("Busy. Please retry.");
 }
 /** @param {typeof import("@devvit/web/server").redis} db */
-export async function standings(db, user, date, period, offset) {
+export async function standings(db, user, date, period, offset, samples = []) {
+  await migrateLaunchScores(db);
   const b = periods(date)[period];
   if (typeof b !== "string") throw Error("Invalid period");
   const members = await db.zRange(b, 0, -1, { by: "rank" });
-  const rows = [];
+  const rows = [...samples];
   for (let i = 0; i < members.length; i += 200) {
     const ids = members.slice(i, i + 200).map((m) => m.member);
     const values = await db.hMGet(b + ":rows", ids);
@@ -144,10 +165,49 @@ export async function standings(db, user, date, period, offset) {
       if (v) rows.push({ ...JSON.parse(v), me: ids[j] === user });
     });
   }
-  const ordered = rank(rows, period === "shame");
+  const ordered = rank(rows, period === "shame", period === "day");
   return {
     rows: ordered.slice(offset, offset + 25),
     me: ordered.find((r) => r.me),
     total: ordered.length,
   };
+}
+// Only the first playtest day used the original scoring. Apply each difference
+// once across all three boards, preserving subsequent games and saved runs.
+/** @param {typeof import("@devvit/web/server").redis} db */
+async function migrateLaunchScores(db) {
+  const date = "2026-12-07",
+    marker = "migration:par:v1";
+  if (await db.get(marker)) return;
+  const post = JSON.parse((await db.get("daily:" + date)) || "null");
+  const { day, week, month } = periods(date);
+  if (post) {
+    const target = par(post.seed);
+    for (const { member } of await db.zRange(day, 0, -1, { by: "rank" })) {
+      const boards = [day, week, month];
+      const tx = await db.watch(...boards.map((b) => b + ":rows"));
+      const rows = await Promise.all(
+        boards.map(async (b) =>
+          JSON.parse((await db.hGet(b + ":rows", member)) || "null"),
+        ),
+      );
+      const delta = rows[0]
+        ? points(rows[0].tries, target) - rows[0].points
+        : 0;
+      if (!delta) {
+        await tx.unwatch();
+        continue;
+      }
+      await tx.multi();
+      for (const [i, row] of rows.entries()) {
+        if (!row) continue;
+        row.points += delta;
+        await tx.hSet(boards[i] + ":rows", { [member]: JSON.stringify(row) });
+        await tx.zAdd(boards[i], { member, score: row.points });
+      }
+      if (!(await tx.exec()).length)
+        throw Error("Scores changed. Refresh rankings.");
+    }
+  }
+  await db.set(marker, "done");
 }

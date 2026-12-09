@@ -1,64 +1,62 @@
-// Compose the game's original tiles on an integer pixel grid.
 import { PNG } from "pngjs";
 import fs from "node:fs";
+import { names } from "../../game/src/players.js";
 const sheet = PNG.sync.read(fs.readFileSync("../game/src/assets/sprites.png"));
-const art = new PNG({ width: 64, height: 64 });
-function rect(x, y, w, h, rgb) {
-  for (let j = y; j < y + h; j++)
-    for (let i = x; i < x + w; i++)
-      art.data.writeUInt32BE(rgb, 4 * (64 * j + i));
-}
-rect(0, 0, 64, 64, 0x102131ff);
-for (const [x, y, w, h] of [
-  [0, 14, 22, 3],
-  [19, 7, 3, 9],
-  [29, 0, 3, 16],
-  [29, 13, 10, 3],
-  [5, 24, 7, 3],
-  [9, 24, 3, 17],
-  [0, 38, 10, 3],
-  [16, 51, 14, 3],
-  [27, 53, 3, 11],
-  [39, 45, 3, 12],
-  [40, 45, 16, 3],
-  [53, 35, 11, 3],
-  [47, 54, 17, 3],
-])
-  rect(x, y, w, h, 0x438788ff);
-for (const [x, y] of [
-  [35, 37],
-  [40, 37],
-  [45, 37],
-  [45, 32],
-])
-  rect(x, y, 2, 2, 0xffd164ff);
-function tile(col, row, x, y, s) {
-  for (let j = 0; j < 16; j++)
-    for (let i = 0; i < 16; i++) {
-      let c = sheet.data.readUInt32BE(
-        4 * ((16 * row + j) * sheet.width + 16 * col + i),
-      );
-      if (c & 255)
-        rect(x + i * s, y + j * s, s, s, c === 0xff00ffff ? 0xffc451ff : c);
+const count = Object.keys(names).length;
+// Use the light pixels as a mask so portraits inherit each leaderboard row's ink.
+const masks = new PNG({ width: 16, height: 16 * count });
+for (let y = 0; y < masks.height; y++)
+  for (let x = 0; x < 16; x++) {
+    const color = sheet.data.readUInt32BE(4 * (y * sheet.width + x));
+    if (color & 255 && color !== 0x101916ff)
+      masks.data.writeUInt32BE(0xffffffff, 4 * (y * 16 + x));
+  }
+fs.mkdirSync("dist/client", { recursive: true });
+fs.writeFileSync("dist/client/players.png", PNG.sync.write(masks));
+
+// The standalone build owns the artwork. Only platform sizes and the
+// circular crop preview belong here.
+export function inheritIcon(source) {
+  const bytes = fs.readFileSync(source);
+  const icon = PNG.sync.read(bytes);
+  if (icon.width !== icon.height) throw Error("The game icon must be square.");
+  fs.mkdirSync("branding", { recursive: true });
+  function resized(size, circle = false) {
+    const out = new PNG({ width: size, height: size });
+    const scale = icon.width / size;
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        if (
+          circle &&
+          Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) > size / 2
+        )
+          continue;
+        const i =
+          Math.floor((y + 0.5) * scale) * icon.width +
+          Math.floor((x + 0.5) * scale);
+        out.data.writeUInt32BE(
+          icon.data.readUInt32BE(i * 4),
+          4 * (y * size + x),
+        );
+      }
+    return PNG.sync.write(out);
+  }
+  // Devvit caps the 1024px upload at 500 KB. Reduce RGB precision only
+  // as needed on the packaged copy, preserving transparency and dimensions.
+  let app = icon.width === 1024 ? bytes : resized(1024);
+  if (app.length > 500000) {
+    const png = PNG.sync.read(app);
+    const original = Buffer.from(png.data);
+    for (let bits = 8; bits >= 4 && app.length > 500000; bits--) {
+      const levels = (1 << bits) - 1;
+      for (let i = 0; i < original.length; i++)
+        if (i % 4 !== 3)
+          png.data[i] = Math.round(Math.round(original[i] * levels / 255) * 255 / levels);
+      app = PNG.sync.write(png, { deflateStrategy: 0 });
     }
-}
-tile(0, 0, 10, 16, 2);
-tile(1, 6, 38, 14, 1);
-fs.mkdirSync("branding", { recursive: true });
-for (const [name, size] of [
-  ["original", 2048],
-  ["app", 1024],
-  ["community", 256],
-]) {
-  const out = new PNG({ width: size, height: size });
-  for (let i = 0; i < size * size; i++)
-    out.data.writeUInt32BE(
-      art.data.readUInt32BE(
-        4 *
-          (Math.floor(((i / size) * 64) / size) * 64 +
-            Math.floor(((i % size) * 64) / size)),
-      ),
-      4 * i,
-    );
-  fs.writeFileSync("branding/" + name + ".png", PNG.sync.write(out));
+    if (app.length > 500000) throw Error("Reddit app icon exceeds 500 KB");
+  }
+  fs.writeFileSync("branding/app.png", app);
+  fs.writeFileSync("branding/community.png", resized(256));
+  fs.writeFileSync("branding/circle-preview.png", resized(256, true));
 }

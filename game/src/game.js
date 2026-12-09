@@ -1,33 +1,15 @@
-import dogSamples from './dog-samples.js';
-import catSamples from './cat-samples.js';
 import {createMaze,directions,chestSites,difficultyFor} from './maze.js';
 import sheetUrl from './assets/sprites.png';
+import {names} from './players.js';
+import {letters,pixelText,bitmap} from './pixels.js';
 
 const $ = (id) => document.getElementById(id);
-const logo = $('logo');
-const letters = {
- '0':['111','101','101','101','111'], '1':['010','110','010','010','111'],
- '2':['111','001','111','100','111'], '3':['111','001','111','001','111'],
- '4':['101','101','111','001','001'], '5':['111','100','111','001','111'],
- '6':['111','100','111','101','111'], '7':['111','001','010','010','010'],
- '8':['111','101','111','101','111'], '9':['111','101','111','001','111'],
- '#':['01010','11111','01010','11111','01010'], '♭':['100','100','111','101','110'],
- '♪':['00111','00101','00100','11100','11100'],
- D:['1110','1001','1001','1001','1110'], F:['111','100','110','100','100'],
- G:['1111','1000','1011','1001','1111'], T:['111','010','010','010','010'],
- '?':['111','001','011','000','010'],
- W:['10001','10001','10101','10101','01010'], C:['111','100','100','100','111'],
- H:['101','101','111','101','101'], P:['111','101','111','100','100'],
- Y:['101','101','010','010','010'], R:['1110','1010','1110','1010','1001'],
- O:['111','101','101','101','111'], U:['101','101','101','101','111'],
- X:['101','101','010','101','101'], K:['101','101','110','101','101'],
- Q:['111','101','101','111','001'], '!':['1','1','1','0','1'],
- I:['111','010','010','010','111'], N:['10001','11001','10101','10011','10001'],
- V:['10001','10001','10001','01010','00100'], S:['11111','10000','11111','00001','11111'],
- B:['11110','10001','11110','10001','11110'], L:['1000','1000','1000','1000','1111'],
- E:['1111','1000','1110','1000','1111'], M:['10001','11011','10101','10001','10001'],
- A:['01110','10001','11111','10001','10001'], Z:['11111','00010','00100','01000','11111']
+const recordings = {
+  cat: () => import('./cat-samples.js'),
+  dog: () => import('./dog-samples.js'),
+  goat: () => import('./goat-samples.js'),
 };
+const logo = $('logo');
 const title = 'INVISIBLE MAZE';
 logo.width = [...title].reduce((n,c) => n+(letters[c]?.[0].length ?? 3)+1, -1);
 logo.height = 5;
@@ -62,9 +44,8 @@ function newMaze(){
   }
 }
 
-const names={classic:'Ghost',cat:'Cat',dog:'Dog',sine:'Frog',square:'Slug',whistle:'Whistle',bee:'Bee',fish:'Fish',robot:'Robot'};
-const interval=()=>3+Math.floor(Math.random()*3);
-let progress={owned:['classic'],active:'classic',remaining:interval(),pending:false,cleared:false};
+const chestInterval=3;
+let progress={owned:['classic'],active:'classic',remaining:2,pending:false,cleared:false};
 // Storage may answer at once or with a promise, and may fail. The game carries on either way.
 function save(){
   try { Promise.resolve(host.storage.save({...progress,owned:[...progress.owned]})).catch(()=>{}); } catch {}
@@ -74,11 +55,15 @@ let chest=null, carrying=false;
 function generate(){
   chest=null;
   carrying=false;
-  if(progress.remaining!==1 || !locked().length) return newMaze();
+  // Reddit ties treasure to the post. Standalone games use personal progress.
+  const due=host.chestLevel ?? (progress.remaining===1);
+  if(!due || !locked().length) return newMaze();
   if(seeded()){
-    // The maze is fixed, so the chest waits for one with a dead end to sit in.
+    // Keep the daily maze fixed. If no dead end is reachable before the flag,
+    // use a free cell on the route instead of skipping this game's chest.
     const level=newMaze(), sites=chestSites(level);
-    if(sites.length) chest=sites[host.seed%sites.length];
+    if(!sites.length) sites.push(...level.solution.slice(1,-1).filter(cell=>cell!==level.eyeCell));
+    chest=sites[host.seed%sites.length];
     return level;
   }
   for(;;){
@@ -95,21 +80,21 @@ let position=0, attempt=1, won=false, sound=true, audio;
 let collisionTimer = null;
 let collisionDirection = null;
 const trail = [0];
-const themes = [208,269,166,34,322,187];
+import {themes, themeIndexFor} from './themes.js';
 // Every sprite is a 16 by 16 tile in assets/sprites.png, drawn in its own
 // colours. The one exception is magenta, which stands for a colour the maze's
 // theme picks: the flag and the ghost's starting square use it.
 // The first rows are the players, in the order of `names`. Each row holds, left
-// to right: the calm face; twelve wall-hit faces from the mildest to the worst
-// (surprised, sad, mad, then knocked dizzy); the mark where its trail begins;
+// to right: the calm face, three wall-hit faces (startled, annoyed, dazed),
+// the mark where its trail begins,
 // the mark it leaves on each step, if any; a strip of its trail, running left
 // to right along row 8; and the joint drawn where its trail turns.
 // The last row holds the maze's own items listed below, one to a tile.
 const tileSize = 16;
-const art = {start: 13, step: 14, strip: 15, joint: 16};
+const art = {start: 4, step: 5, strip: 6, joint: 7};
 // The wall-hit face climbs one column every few hits in a maze. Past the last
 // column any of them can turn up.
-const hurtFaces = 12, hitsPerFace = 3;
+const hurtFaces = art.start - 1, hitsPerFace = 3;
 let hurtFace = 0;
 const items = {eye: 0, flag: 1, chest: 2, chestOpen: 3, carried: 4};
 const sheet = new Image();
@@ -137,7 +122,7 @@ function tile(column,row,theme='') {
 }
 const item = (name,theme) => tile(items[name],Object.keys(names).length,theme);
 const playerTile = (kind,column,theme) => tile(column,Object.keys(names).indexOf(kind),theme);
-// Face is -1 for the calm face, or 0 to 11 for a wall-hit face.
+// Face is -1 for the calm face, or 0 to 2 for a wall-hit face.
 const ghostTile = (kind,face=-1) => playerTile(kind,face+1);
 // The same tile turned on its side, for a trail running up or down.
 const turnedTiles = new Map();
@@ -163,7 +148,7 @@ function playerColor(kind) {
   const counts = {};
   let most;
   for (let i=0;i<data.length;i+=4) {
-    if (!data[i+3]) continue;
+    if (!data[i+3] || (data[i]===16 && data[i+1]===25 && data[i+2]===22)) continue;
     const color = 'rgb('+data[i]+' '+data[i+1]+' '+data[i+2]+')';
     counts[color] = (counts[color] || 0)+1;
     if (!most || counts[color]>counts[most]) most = color;
@@ -173,14 +158,17 @@ function playerColor(kind) {
 function updateCredit() {
   const link = $('credit');
   const animal = progress.active;
-  link.hidden = animal !== 'cat' && animal !== 'dog';
+  link.hidden = !Object.hasOwn(recordings, animal);
   if (link.hidden) return;
   link.href = './' + animal + '-credit.txt';
-  const label=animal === 'dog' ? 'Dog credit' : 'Cat credit';
+  const label=names[animal]+' credit';
   link.setAttribute('aria-label',label);
   link.replaceChildren(pixelText(label));
 }
 let themeIndex = Math.floor(Math.random() * themes.length);
+// Unlocks select the next player. Keep the completed trail and portrait intact.
+let finisher;
+const displayedPlayer = () => won && finisher ? finisher : progress.active;
 let shades;
 function applyTheme() {
   const hue = themes[themeIndex];
@@ -193,6 +181,7 @@ const moves = [];
 const voices = new Set();
 
 function stopPlayback() {
+  pendingNotes.clear();
   for (const osc of voices) osc.stop();
   voices.clear();
 }
@@ -219,10 +208,6 @@ function checkVision() {
 const audioPeak = 0.63;
 
 const picker=$('picker');
-function pixelText(label,scale){
-  const glyphs=[...label.toUpperCase()].map(c=>letters[c]??Array(5).fill('000'));
-  return bitmap(Array.from({length:5},(_,i)=>glyphs.map(g=>g[i]).join('0')),scale);
-}
 $('close').replaceChildren(bitmap(['11000011','11100111','01111110','00111100','00111100','01111110','11100111','11000011']));
 // The win panel is lettered in the board's own art pixels.
 $('cleared').replaceChildren(...['Maze clear','Maze','Clear'].map((words,i)=>{
@@ -249,7 +234,7 @@ $('wipe').onclick=()=>{
   catch { location.reload(); }
 };
 function choose(){
-  const label='Switch player';
+  const label='Avatar';
   const heading=$('heading');
   heading.setAttribute('aria-label',label);
   heading.replaceChildren(pixelText(label));
@@ -269,7 +254,7 @@ function choose(){
       button.setAttribute('aria-pressed',String(id===progress.active));
     }else{
       button.append(pixelText('?'));
-      button.setAttribute('aria-label','Locked player');
+      button.setAttribute('aria-label','Locked avatar');
     }
     button.onclick=()=>{
       cancelIntro();
@@ -331,7 +316,7 @@ function showcase(id,t){
     stage.drawImage(item(open ? 'chestOpen' : 'chest'),15+shake,15,32,32);
   }
 }
-function unlock(){
+function unlock(playChime=true){
   const pool=locked();
   progress.pending=false;
   if(!pool.length){ save(); return false; }
@@ -352,7 +337,7 @@ function unlock(){
   const frame=now=>{
     const t=calm.matches ? 5000 : now-began;
     showcase(id,t);
-    if(t>=800 && !chimed){
+    if(playChime && t>=800 && !chimed){
       // The new player sings itself in.
       chimed=true;
       stopPlayback();
@@ -414,9 +399,13 @@ $('lock').onclick=()=>{
 // Pick the nearest recording on a logarithmic pitch scale, then tune the
 // remaining interval without flattening the natural pitch bend of the call.
 const sampleBuffers = new Map();
+const loadedSamples = new Map();
+const pendingNotes = new Map();
+let lastBleat;
 function playSample(animal, freq, start) {
-  const samples = animal === 'dog' ? dogSamples : catSamples;
-  const root = 130 * 2 ** Math.max(0, Math.min(4, Math.round(Math.log2(freq / 130))));
+  const samples = loadedSamples.get(animal);
+  const distance = root => Math.abs(Math.log2(freq / root));
+  const root = Object.keys(samples).reduce((a,b) => distance(a) < distance(b) ? a : b);
   const key = animal + root;
   if (!sampleBuffers.has(key)) {
     const bytes = Uint8Array.from(atob(samples[root]), c => c.charCodeAt(0));
@@ -430,10 +419,39 @@ function playSample(animal, freq, start) {
   source.playbackRate.value = freq / root;
   const gain = audio.createGain();
   gain.gain.value = audioPeak;
+  if (animal === 'goat') {
+    // Let a single bleat ring out, but separate quick moves and scheduled hints.
+    lastBleat?.setTargetAtTime(0, start, 0.015);
+    lastBleat = gain.gain;
+  }
   source.connect(gain).connect(audio.destination);
   voices.add(source);
   source.onended = () => voices.delete(source);
   source.start(start);
+}
+// Keep intervals intact while the first recording downloads. Stopping playback
+// drops the queue, including when a player moves during a loading hint.
+function queueSample(animal, freq, start, duration) {
+  const note = {freq, start, duration};
+  const pending = pendingNotes.get(animal);
+  if (pending) {
+    pending.push(note);
+    return;
+  }
+  const notes = [note];
+  pendingNotes.set(animal, notes);
+  recordings[animal]().then(module => module.default, () => null).then(samples => {
+    if (samples) loadedSamples.set(animal, samples);
+    if (pendingNotes.get(animal) !== notes) return;
+    pendingNotes.delete(animal);
+    const shift = Math.max(0, audio.currentTime + 0.01 - notes[0].start);
+    if (hintEndsAt) hintEndsAt += shift;
+    for (const note of notes) {
+      const at = note.start + shift;
+      if (samples) playSample(animal, note.freq, at);
+      else synth('classic', note.freq, at, 'triangle', note.duration);
+    }
+  });
 }
 function tone(freq, delay = 0, wave = 'square', duration = 0.09, baseTime) {
   if (!sound || !window.AudioContext) return;
@@ -442,7 +460,11 @@ function tone(freq, delay = 0, wave = 'square', duration = 0.09, baseTime) {
   const start = (baseTime ?? audio.currentTime) + delay;
   // Keep the wall warning independent of the selected voice.
   const style = wave === 'square' ? 'classic' : progress.active;
-  if (style === 'cat' || style === 'dog') return playSample(style, freq, start);
+  if (loadedSamples.has(style)) return playSample(style, freq, start);
+  if (Object.hasOwn(recordings, style)) return queueSample(style, freq, start, duration);
+  synth(style, freq, start, wave, duration);
+}
+function synth(style, freq, start, wave, duration) {
   const gain = audio.createGain();
   // Every voice is one or more oscillators feeding the note's envelope.
   const play = (type, rate = 1) => {
@@ -457,6 +479,38 @@ function tone(freq, delay = 0, wave = 'square', duration = 0.09, baseTime) {
     return osc.frequency;
   };
   let peak = audioPeak;
+  if (style === 'whistle') {
+    // Bird sings a rising chirp, takes a breath, then lands on the
+    // direction note two octaves up. Short victory notes keep the same shape.
+    duration = Math.min(duration, 0.13);
+    const at = fraction => start + duration * fraction;
+    const pitch = play('sine', 3.2);
+    pitch.exponentialRampToValueAtTime(freq * 5.1, at(0.24));
+    pitch.exponentialRampToValueAtTime(freq * 4.6, at(0.33));
+    pitch.setValueAtTime(freq * 3.6, at(0.43));
+    pitch.exponentialRampToValueAtTime(freq * 4.5, at(0.55));
+    pitch.exponentialRampToValueAtTime(freq * 4, at(0.72));
+    gain.connect(audio.destination);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(peak * 0.32, at(0.05));
+    gain.gain.linearRampToValueAtTime(0, at(0.33));
+    gain.gain.setValueAtTime(0, at(0.43));
+    gain.gain.linearRampToValueAtTime(peak * 0.4, at(0.49));
+    gain.gain.linearRampToValueAtTime(peak * 0.26, at(0.72));
+    gain.gain.linearRampToValueAtTime(0, at(1));
+    return;
+  }
+  if (style === 'robot' && host.robotBeep) {
+    // A steady octave-up tone with a short plateau and click-free edges.
+    duration = Math.min(duration, 0.105);
+    play('sine', 2);
+    gain.connect(audio.destination);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(peak * 0.55, start + 0.004);
+    gain.gain.setValueAtTime(peak * 0.55, start + duration * 0.72);
+    gain.gain.linearRampToValueAtTime(0, start + duration);
+    return;
+  }
   if (style === 'bee') {
     // Two saws a hair apart beat against each other, and a fast wobble in
     // the volume turns that into a buzz.
@@ -477,7 +531,18 @@ function tone(freq, delay = 0, wave = 'square', duration = 0.09, baseTime) {
   } else {
     gain.connect(audio.destination);
   }
-  if (style === 'fish') {
+  if (style === 'bat') {
+    duration = Math.min(duration, 0.13);
+    const pitch = play('sine', 3);
+    pitch.exponentialRampToValueAtTime(freq * 2, start + 0.035);
+    peak *= 0.6;
+  } else if (style === 'crab') {
+    duration = Math.min(duration, 0.095);
+    const pitch = play('triangle', 4);
+    pitch.exponentialRampToValueAtTime(freq, start + 0.009);
+    play('sine');
+    peak *= 0.55;
+  } else if (style === 'fish') {
     // A bubble: the pitch rises quickly from below the note.
     const pitch = play('sine');
     pitch.setValueAtTime(freq * 0.5, start);
@@ -490,18 +555,10 @@ function tone(freq, delay = 0, wave = 'square', duration = 0.09, baseTime) {
     }
     peak *= 0.6;
   } else if (style !== 'bee') {
-    const pitch = play(style === 'classic' ? wave : style === 'whistle' ? 'sine' : style);
-    if (style === 'whistle') {
-      pitch.setValueAtTime(freq * 0.85, start);
-      pitch.exponentialRampToValueAtTime(freq, start + 0.045);
-      pitch.exponentialRampToValueAtTime(freq * 1.08, start + duration);
-    }
+    play(style === 'classic' ? wave : style);
   }
   gain.gain.setValueAtTime(0, start);
   gain.gain.linearRampToValueAtTime(peak, start + 0.004);
-  if (style === 'whistle') {
-    gain.gain.linearRampToValueAtTime(peak * 0.65, start + duration * 0.62);
-  }
   gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
 }
 
@@ -525,60 +582,43 @@ function playMove(dir, baseTime) {
 }
 
 let introPending = false;
-let hintReadyAt = 0;
 let hintEndsAt = 0;
-let hintTimer;
 
-// Each filled square uses the same CSS unit as a trail pixel.
 const icons={
-  vibrate:['00011111000','01010001010','11010001011','11010001011','11010001011','01010101010','00011111000'],
-  silentPhone:['00011111000','00010001000','00010101000','00011011000','00010101000','00010001000','00011111000'],
   play:['1000000','1110000','1111100','1111111','1111100','1110000','1000000'],
   audio:['000100100','001100010','111101001','111101001','111101001','001100010','000100100'],
   mute:['0001000000','0011010001','1111001010','1111000100','1111001010','0011010001','0001000000'],
   arrow:['000010000','000111000','001111100','011111110','111111111','000111000','000111000','000111000','000111000']
 };
-function bitmap(rows,scale=1){
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('aria-hidden','true');
-  svg.setAttribute('viewBox','0 0 '+rows[0].length+' '+rows.length);
-  svg.style.width='calc(var(--pixel) * '+rows[0].length*scale+')';
-  svg.style.height='calc(var(--pixel) * '+rows.length*scale+')';
-  const path=document.createElementNS(svg.namespaceURI,'path');
-  path.setAttribute('fill','currentColor');
-  path.setAttribute('d',rows.map((row,y)=>[...row].map((bit,x)=>bit==='1'?'M'+x+' '+y+'h1v1h-1z':'').join('')).join(''));
-  svg.append(path);
-  return svg;
-}
-for(const button of $('pad').querySelectorAll('button')){
+const moveButtons = $('pad').querySelectorAll('[data-dir]');
+for (const button of moveButtons) {
   const arrow=bitmap(icons.arrow);
   arrow.style.transform='rotate('+90*Number(button.dataset.dir)+'deg)';
   button.replaceChildren(arrow);
 }
+const hintButton = $('intro');
+let hintReadyAt = 0, hintTimer;
 function updateHint() {
   clearTimeout(hintTimer);
-  const button = $('intro');
   const remaining = Math.max(0, hintReadyAt - performance.now());
   const seconds = Math.ceil(remaining / 1000);
-  button.hidden = won;
-  button.disabled = seconds > 0;
-  button.setAttribute('aria-label',seconds?'Hint in '+seconds+' seconds':'Play Hint');
-  button.replaceChildren(bitmap(icons.play));
-  button.title=seconds?'Hint ready in '+seconds+'s':'Play hint';
+  hintButton.hidden = won;
+  hintButton.disabled = won || seconds > 0;
+  hintButton.title = seconds ? 'Hint ready in '+seconds+'s' : 'Play hint';
+  hintButton.setAttribute('aria-label', hintButton.title);
   if (!won && seconds) {
     hintTimer = setTimeout(updateHint, remaining - (seconds - 1) * 1000 + 5);
   }
 }
-
-// Hold the hint back for a moment at the start of a maze. When the route
-// cannot play by itself, the button lighting up invites a press.
-const hintDelay = 3000;
-function armHint() {
-  if (performance.now() < hintReadyAt) return;
-  hintReadyAt = performance.now() + hintDelay;
-  updateHint();
-}
-
+hintButton.replaceChildren(bitmap(icons.play));
+hintButton.onclick = () => {
+  if (won || performance.now() < hintReadyAt) return;
+  hintButton.classList.remove('inviting');
+  cancelIntro();
+  sound = true;
+  soundIcon();
+  playIntro();
+};
 function cancelIntro() {
   introPending = false;
   hintEndsAt = 0;
@@ -586,7 +626,7 @@ function cancelIntro() {
 }
 
 function playIntro() {
-  if (won || performance.now() < hintReadyAt) return;
+  if (won) return;
   if (!sound || !window.AudioContext) return;
   audio ??= new AudioContext();
   introPending = true;
@@ -611,14 +651,6 @@ function playIntro() {
     audio.resume().then(begin).catch(() => {});
   }
 }
-$('intro').onclick = () => {
-  if (won || performance.now() < hintReadyAt) return;
-  cancelIntro();
-  sound = true;
-  soundIcon();
-  playIntro();
-};
-
 let playedVictoryFor = null;
 function playVictory() {
   if (playedVictoryFor === maze || !sound || !window.AudioContext || !moves.length) return;
@@ -636,22 +668,10 @@ function soundIcon() {
 $('sound').onclick=()=>{sound=!sound;if(!sound)cancelIntro();else if(won)playVictory();soundIcon()};
 soundIcon();
 
-const vibrationButton = $('vibration');
+// Respect the preference saved by earlier versions.
 let vibration = typeof navigator.vibrate === 'function';
 if (vibration) {
   try { vibration = localStorage.getItem('maze.vibration') !== 'off'; } catch {}
-  function showVibration() {
-    vibrationButton.setAttribute('aria-pressed', String(vibration));
-    vibrationButton.title = vibration ? 'Turn off vibration' : 'Turn on vibration';
-    vibrationButton.replaceChildren(bitmap(vibration ? icons.vibrate : icons.silentPhone));
-  }
-  vibrationButton.hidden = false;
-  vibrationButton.onclick = () => {
-    vibration = !vibration;
-    try { localStorage.setItem('maze.vibration', vibration ? 'on' : 'off'); } catch {}
-    showVibration();
-  };
-  showVibration();
 }
 // The board is drawn in device pixels. An art pixel is a whole number of
 // them and a cell is a whole, even number of art pixels, so every mark sits
@@ -701,7 +721,7 @@ function stripMiddle(strip,t) {
 }
 
 function drawTrail(cols,cw,ch,pixel) {
-  const kind=progress.active, hue=themes[themeIndex];
+  const kind=displayedPlayer(), hue=themes[themeIndex];
   const half=tileSize/2, size=tileSize*pixel;
   // Square centres, in art pixels.
   const center = cell => [
@@ -736,9 +756,7 @@ function drawTrail(cols,cw,ch,pixel) {
     else mark.x+=stripMiddle(strip,mark.y);
     stamps.set(Math.min(from,to)+':'+Math.max(from,to),mark);
   }
-  // Every trail begins at a mark on the starting square: a plain square, a
-  // ball of yarn, a bone, a pond, a puddle of slime, a nest, a hive, a
-  // fishbowl or a battery.
+  // Each player has a distinct starting mark.
   if (trail.length>1) {
     const [x,y]=center(trail[0]);
     ctx.drawImage(playerTile(kind,art.start,'hsl('+hue+' 95% 85%)'),(x-half)*pixel,(y-half)*pixel,size,size);
@@ -823,7 +841,7 @@ function draw() {
   if (!usedVision && !won) sprite(maze.eyeCell,'eye');
   sprite(maze.finish,'flag',shades[1]);
   const [dx, dy] = collisionDirection ?? [0, 0];
-  for (const button of $('pad').children) {
+  for (const button of moveButtons) {
     button.classList.toggle('blocked', directions[Number(button.dataset.dir)] === collisionDirection);
   }
   if (!won) {
@@ -861,16 +879,17 @@ function stat(id,label,art){
 
 function update(){
   if(!maze) return;
+  updateHint();
   $('unlock').hidden=!locked().length;
   $('chest').hidden=won || !locked().length;
   $('lock').hidden=progress.owned.length<2;
   $('cargo').textContent=won||chest===null?'':carrying?'Chest collected! Reach the flag.':'Find the gold chest. Avoid every wall.';
   const change=$('switch');
-  change.title='Switch player · '+names[progress.active];
+  change.title='Avatar · '+names[displayedPlayer()];
   change.setAttribute('aria-label',change.title);
   const portrait=change.querySelector('canvas').getContext('2d');
   portrait.clearRect(0,0,16,16);
-  portrait.drawImage(ghostTile(progress.active),0,0);
+  portrait.drawImage(ghostTile(displayedPlayer()),0,0);
   const steps = maze.solution.length - 1;
   const difficulty=difficultyFor(steps);
   stat('difficulty',difficulty+' · '+steps+' steps on the shortest path',()=>{
@@ -880,12 +899,21 @@ function update(){
       : ['01110','10001','10001','10001','01110']);
     return bitmap(dots[0].map((_,row)=>dots.map(dot=>dot[row]).join('0')));
   });
-  updateHint();
   const key=keyNames[keyIndex];
   stat('key-name',key+' major',()=>pixelText('♪'+key));
   checkVision();
   $('pad').parentElement.hidden = won;
-  stat('attempt','Try '+attempt,()=>pixelText('#'+attempt));
+  const counter=$('attempt');
+  const previous=Number(counter.dataset.value);
+  stat('attempt','Try '+attempt,()=>pixelText(String(attempt),5));
+  counter.dataset.value=attempt;
+  if(attempt>previous && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    counter.lastElementChild.animate([
+      {transform:'translateY(0)'},
+      {transform:'translateY(-4px) scale(1.08)',offset:0.4},
+      {transform:'translateY(0)'}
+    ],{duration:240,easing:'ease-out'});
+  }
   $('win').hidden=!won;draw();
 }
 function reset() {
@@ -919,16 +947,21 @@ function startLevel() {
 }
 $('again').onclick=()=>{
   if(host.singleMaze) return host.onContinue?.();
-  won=false;startLevel();update();playIntro();armHint();$('again').blur();
+  won=false;startLevel();update();
+  playIntro();
+  $('again').blur();
 };
 function move(dir){
   if (!maze || picker.open || reveal.open || won || collisionTimer !== null || host.paused?.()) return;
+  hintButton.classList.remove('inviting');
   if (introPending || (audio && audio.currentTime < hintEndsAt)) cancelIntro();
   const {cols,rows,walls}=maze;
   const [dx,dy]=directions[dir];
   // Report every input before the collision animation or a possible character unlock.
   const hit=Boolean(walls[position]&(1<<dir));
-  const event={dir,hit,tries:attempt+Number(hit),player:progress.active};
+  const next=hit ? position : position+dx+dy*cols;
+  const routeProgress=Math.max(0,maze.solution.indexOf(next))/(maze.solution.length-1);
+  const event={dir,hit,tries:attempt+Number(hit),player:progress.active,routeProgress};
   if(attempt===1 && !moves.length) host.onStart?.(event);
   if(hit) host.onAttempt?.(event);
   host.onProgress?.(event);
@@ -953,45 +986,70 @@ function move(dir){
   playMove(dir);
   if(position===chest) carrying=true;
   if(position===maze.finish){
+    finisher=progress.active;
     progress.pending=carrying;
-    // The first win guarantees a chest in the next standalone maze.
-    if(!progress.cleared && !seeded()) progress.remaining=1;
-    // A chest that could not be placed stays due for the next maze.
-    else if(progress.remaining>1) progress.remaining--;
-    else if(chest!==null || !seeded()) progress.remaining=interval();
+    // Count completed games, even when the player leaves the chest behind.
+    if(host.chestLevel===undefined)
+      progress.remaining=progress.remaining===1 ? chestInterval : progress.remaining-1;
     progress.cleared=true;
     save();
     playVictory();
     won=true;$('message').textContent='Maze clear!'
-    try { host.onWin?.({tries:attempt,moves:moves.length,shortest:maze.solution.length-1,chest:carrying}); } catch {}
+    try { host.onWin?.({player:finisher,tries:attempt,moves:moves.length,shortest:maze.solution.length-1,chest:carrying}); } catch {}
   }
   update();
   if(!(progress.pending && unlock()) && won) $('again').focus();
 }
-board.addEventListener('click', event => {
+// Chrome can suppress click after a small finger movement. Use the original
+// contact point on release, and leave mouse and keyboard activation native.
+function bindTap(element, activate) {
+  let start = null;
+  element.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') start = event.isPrimary ? event : null;
+  });
+  element.addEventListener('pointercancel', () => { start = null; });
+  function checkDistance(event) {
+    if (start && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 24)
+      start = null;
+  }
+  element.addEventListener('pointermove', checkDistance);
+  element.addEventListener('pointerup', event => {
+    if (event.pointerId !== start?.pointerId) return;
+    checkDistance(event);
+    const tap = start;
+    start = null;
+    if (tap) activate(tap);
+  });
+  element.addEventListener('click', event => {
+    if (event.pointerType !== 'touch' && !event.sourceCapabilities?.firesTouchEvents)
+      activate(event);
+  });
+}
+bindTap(board, event => {
   if (!maze) return;
-  const {cols, rows} = maze;
+  if (won) {
+    board.dispatchEvent(new Event('solvedtap'));
+    return;
+  }
+  const {cols} = maze;
   const bounds = board.getBoundingClientRect();
   const x = (event.clientX - bounds.left) * board.width / bounds.width - inset;
   const y = (event.clientY - bounds.top) * board.height / bounds.height - inset;
-  const tappedRow = Math.floor((y - margin) / cellSize);
-  const tappedColumn = Math.floor((x - margin) / cellSize);
-  const playerRow = Math.floor(position / cols);
-  const playerColumn = position % cols;
-
-  if (tappedRow < playerRow) move(0);
-  else if (tappedRow > playerRow) move(2);
-  else if (tappedColumn < playerColumn) move(3);
-  else if (tappedColumn > playerColumn) move(1);
+  const dx = x - (margin + (position % cols + 0.5) * cellSize);
+  const dy = y - (margin + (Math.floor(position / cols) + 0.5) * cellSize);
+  // Ignore the player's own cell. Split the rest of the board along the diagonals.
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < cellSize / 2) return;
+  if (Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 3 : 1);
+  else move(dy < 0 ? 0 : 2);
 });
 
-for (const button of $('pad').querySelectorAll('button')) {
-  button.onclick = () => move(Number(button.dataset.dir));
+for (const button of moveButtons) {
+  bindTap(button, () => move(Number(button.dataset.dir)));
 }
 
 const keys={arrowup:0,w:0,arrowright:1,d:1,arrowdown:2,s:2,arrowleft:3,a:3};
 window.addEventListener('keydown',e=>{
-  if (picker.open || reveal.open) return;
+  if (picker.open || reveal.open || host.paused?.()) return;
   const dir=keys[e.key.toLowerCase()];if(dir===undefined||e.ctrlKey||e.metaKey||e.altKey)return;
   e.preventDefault();if(e.repeat)return;move(dir);
 });
@@ -1003,10 +1061,11 @@ window.addEventListener('keydown',e=>{
 //            promise. Left out, progress is kept in this browser.
 //   onWin    called with {tries, moves, shortest, chest} when a maze is cleared.
 // initialState holds tries and the current path as direction numbers.
+// A saved win restores the revealed board without awarding another finish.
 // onProgress reports accepted moves, including collisions, before any animation.
-export async function start({seed,storage,onWin,initialState,singleMaze=false,
-  debugControls=true,onStart,onAttempt,onProgress,onContinue,paused}={}) {
-  Object.assign(host,{singleMaze,onStart,onAttempt,onProgress,onContinue,paused});
+export async function start({seed,storage,onWin,initialState,singleMaze=false,chestLevel,
+  debugControls=true,robotBeep=false,onStart,onAttempt,onProgress,onContinue,paused}={}) {
+  Object.assign(host,{singleMaze,chestLevel,robotBeep,onStart,onAttempt,onProgress,onContinue,paused});
   if(debugControls){
     let taps=0;
     logo.closest('h1').onclick=()=>{
@@ -1023,10 +1082,16 @@ export async function start({seed,storage,onWin,initialState,singleMaze=false,
     $('again').setAttribute('aria-label','Results');
     $('again').replaceChildren(pixelText('Results'));
   }
-  if (seed !== undefined) host.seed = Number(seed) >>> 0;
+  if (seed !== undefined) {
+    host.seed = Number(seed) >>> 0;
+    themeIndex = themeIndexFor(host.seed);
+    applyTheme();
+  }
   if (storage) host.storage = storage;
   if (onWin) host.onWin = onWin;
   try { Object.assign(progress,await host.storage.load()); } catch {}
+  // Older saves used a random countdown of up to five games.
+  progress.remaining=progress.cleared ? Math.min(progress.remaining,chestInterval) : 2;
   await sheetReady;
   mazeCount = 0;
   maze = generate();
@@ -1044,9 +1109,22 @@ export async function start({seed,storage,onWin,initialState,singleMaze=false,
       if(position===chest) carrying=true;
       if(position===maze.eyeCell) usedVision=true;
     }
+    won=Boolean(initialState.won && position===maze.finish);
+    if(won) finisher=Object.hasOwn(names,initialState.player) ? initialState.player : progress.active;
   }
   updateCredit();
+  hintReadyAt = 0;
+  // Wait until the control is visible, including games loaded below the fold.
+  if (!won && attempt === 1 && !moves.length) {
+    hintButton.classList.add('inviting');
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.intersectionRatio >= 0.5)) return;
+      observer.disconnect();
+      hintButton.classList.add('in-view');
+    }, {threshold: 0.5});
+    observer.observe(hintButton);
+  }
   update();
-  if(!(progress.pending && unlock())) playIntro();
-  armHint();
+  // Opening a page is silent, even when restoring an unlock.
+  if(progress.pending) unlock(false);
 }

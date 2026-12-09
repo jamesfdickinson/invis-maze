@@ -14,6 +14,48 @@ export function dailySeed(number, seed = randomBytes(4).readUInt32LE()) {
 }
 export const read = async (db, k) => JSON.parse((await db.get(k)) || "null");
 export const todayKey = (date) => "daily:" + date;
+
+// One job per date keeps Reddit post and comment writes outside the menu timeout.
+export async function queueWeek(db, scheduler, now = new Date()) {
+  const midnight = Date.parse(day(now));
+  const dates = Array.from({ length: 7 }, (_, i) =>
+    day(new Date(midnight - (7 - i) * 86400000)),
+  );
+  const posts = await Promise.all(
+    dates.map((date) => read(db, todayKey(date))),
+  );
+  const missing = dates.filter((_, i) => !posts[i]?.thread);
+  await Promise.all(
+    missing.map((date, i) =>
+      scheduler.runJob({
+        name: "archive",
+        data: { date },
+        runAt: new Date(now.getTime() + (i + 1) * 30000),
+      }),
+    ),
+  );
+  return {
+    showToast: {
+      text: missing.length
+        ? `Queued ${missing.length} of 7 mazes. Check the feed in a few minutes.`
+        : "All seven daily mazes already exist.",
+      appearance: "success",
+    },
+  };
+}
+
+export async function archiveDay(db, reddit, sub, date) {
+  if (
+    typeof date !== "string" ||
+    !/^\d{4}-\d\d-\d\d$/.test(date) ||
+    day(new Date(date)) !== date ||
+    date >= day()
+  )
+    throw Error("Expected a past UTC date.");
+  await db.set("firstDay", day(), { nx: true });
+  await ensurePost(db, reddit, sub, "daily", date);
+  return {};
+}
 /** @param {typeof import("@devvit/web/server").redis} db
  * @param {typeof import("@devvit/web/server").reddit} reddit */
 export async function ensurePost(db, reddit, sub, kind, date = day()) {
@@ -36,13 +78,22 @@ export async function ensurePost(db, reddit, sub, kind, date = day()) {
     if (!p) {
       const first = (await db.get("firstDay")) || date;
       await db.set("firstDay", first, { nx: true });
-      const number =
+      const dailyNumber =
         1 + Math.round((Date.parse(date) - Date.parse(first)) / 86400000);
+      // Keep numbered games separate from the daily sequence. The displayed
+      // number is also the seed for the shared 8×8 maze generator.
+      const number =
+        kind === "practice"
+          ? 10000 + (await db.incrBy("numberedGameCount", 1))
+          : // Pre-launch dates have no daily number. Keep #1 and later intact.
+            dailyNumber > 0
+            ? dailyNumber
+            : Number(date.replaceAll("-", ""));
       const title =
         kind === "board"
           ? "Invisible Maze • Leaderboards"
           : kind === "practice"
-            ? "Invisible Maze • Bonus practice"
+            ? "Invisible Maze #" + number
             : "Invisible Maze #" +
               number +
               " • " +
@@ -58,7 +109,11 @@ export async function ensurePost(db, reddit, sub, kind, date = day()) {
         number,
         title,
         seed:
-          kind === "daily" ? dailySeed(number) : randomBytes(4).readUInt32LE(),
+          kind === "daily"
+            ? dailySeed(number)
+            : kind === "practice"
+              ? number
+              : randomBytes(4).readUInt32LE(),
         token: randomUUID(),
       };
       await db.set(key, JSON.stringify(p));
@@ -98,7 +153,11 @@ export async function ensurePost(db, reddit, sub, kind, date = day()) {
         ? await reddit.getCommentById(p.thread)
         : await reddit.submitComment({
             id: p.id,
-            text: "**Today’s maze results** 🏁\\n\\nShare your finish here using the game’s Share result button. Please keep solutions spoiler-free!",
+            text:
+              (date < day()
+                ? "**Maze results for " + date + "**"
+                : "**Today’s maze results**") +
+              " 🏁\n\nShare your finish here using the game’s Share result button. Please keep solutions spoiler-free!",
             runAs: "APP",
           });
       p.thread = thread.id;
@@ -113,14 +172,15 @@ export async function ensurePost(db, reddit, sub, kind, date = day()) {
 /** @param {typeof import("@devvit/web/server").redis} db
  * @param {typeof import("@devvit/web/server").reddit} reddit */
 export async function reply(db, reddit, post, user, text) {
-  if (!post.thread) throw Error("Results thread unavailable.");
+  const parent = post.kind === "practice" ? post.id : post.thread;
+  if (!parent) throw Error("Results thread unavailable.");
   const key = "shared:" + post.id + ":" + user;
   if (!(await db.set(key, "pending", { nx: true })))
     throw Error("Already shared or sending.");
   let reply;
   try {
     reply = await reddit.submitComment({
-      id: post.thread,
+      id: parent,
       text,
       runAs: "USER",
     });
