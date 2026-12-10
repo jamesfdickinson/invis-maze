@@ -1,6 +1,6 @@
 # Invisible Maze
 
-[Play Invisible Maze](https://jamesfdickinson.github.io/invis-maze/)
+[Play Invisible Maze](https:/mazejd.com)
 
 The standalone browser game lives in `game/`. The [Reddit app](reddit/README.md) has its own build and deployment process.
 
